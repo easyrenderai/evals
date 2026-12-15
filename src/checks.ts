@@ -39,6 +39,8 @@ export type ViewsResult = {
   emptyCells: number;
   repeatedViews: number;
   minDistance: number;
+  /** One-based cells in reading order. Older manifests only have counts. */
+  repeatedPairs?: [number, number][];
 };
 
 export async function checkViews(sheet: Uint8Array): Promise<ViewsResult> {
@@ -68,12 +70,14 @@ export async function checkViews(sheet: Uint8Array): Promise<ViewsResult> {
   const distance = (a: Uint8Array, b: Uint8Array) =>
     a.reduce((sum, value, i) => sum + Math.abs(value - (b[i] as number)), 0) / a.length / 255;
   let minDistance = Number.POSITIVE_INFINITY;
+  const repeatedPairs: [number, number][] = [];
   const repeated = new Set<number>();
   for (let i = 0; i < ring.length; i++) {
     for (let j = i + 1; j < ring.length; j++) {
       const d = distance(ring[i] as Uint8Array, ring[j] as Uint8Array);
       minDistance = Math.min(minDistance, d);
       if (d < VIEW_DISTANCE) {
+        repeatedPairs.push([i + 1, j + 1]);
         repeated.add(i);
         repeated.add(j);
       }
@@ -83,6 +87,7 @@ export async function checkViews(sheet: Uint8Array): Promise<ViewsResult> {
     passed: emptyCells === 0 && repeated.size === 0,
     emptyCells,
     repeatedViews: repeated.size,
+    repeatedPairs,
     minDistance: Number(minDistance.toFixed(4)),
   };
 }

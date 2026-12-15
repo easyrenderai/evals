@@ -15,19 +15,22 @@ import type { EvalResults, Photo, Review } from './types.ts';
 process.env.EVAL_POLL_MS = '1';
 
 const CELL = 200;
-async function fakeSheet(): Promise<Uint8Array> {
+async function fakeSheet(repeat = false): Promise<Uint8Array> {
   const cells = await Promise.all(
-    Array.from({ length: 9 }, async (_, i) => ({
-      input: await sharp(
-        Buffer.from(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect width="100%" height="100%" fill="white"/><rect x="${20 + i * 9}" y="${30 + ((i * 17) % 60)}" width="${30 + i * 11}" height="${40 + ((i * 23) % 70)}" fill="#222"/></svg>`,
-        ),
-      )
-        .png()
-        .toBuffer(),
-      left: (i % 3) * CELL,
-      top: Math.floor(i / 3) * CELL,
-    })),
+    Array.from({ length: 9 }, async (_, index) => {
+      const i = repeat && index === 1 ? 0 : index;
+      return {
+        input: await sharp(
+          Buffer.from(
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}"><rect width="100%" height="100%" fill="white"/><rect x="${20 + i * 9}" y="${30 + ((i * 17) % 60)}" width="${30 + i * 11}" height="${40 + ((i * 23) % 70)}" fill="#222"/></svg>`,
+          ),
+        )
+          .png()
+          .toBuffer(),
+        left: (index % 3) * CELL,
+        top: Math.floor(index / 3) * CELL,
+      };
+    }),
   );
   return new Uint8Array(
     await sharp({ create: { width: CELL * 3, height: CELL * 3, channels: 3, background: 'white' } })
@@ -175,7 +178,7 @@ describe('the preview tier against a stand-in API', () => {
   });
 });
 
-describe('the build price', () => {
+describe('draft checks and the build price', () => {
   async function setup() {
     status = 'drafting';
     calls.length = 0;
@@ -194,6 +197,25 @@ describe('the build price', () => {
     await writeFile(join(root, 'fixtures/photos/chair.jpg'), photoBytes);
     const baseUrl = `http://localhost:${server.port}`;
     return { root, photo, baseUrl, client: new Client(baseUrl, 'er_test') };
+  }
+
+  for (const tier of ['preview', 'full'] as const) {
+    test(`${tier} retains a repeated draft without building it`, async () => {
+      const { root, photo, baseUrl, client } = await setup();
+      const draft = await fakeSheet(true);
+      client.sheet = async () => draft;
+      const manifest = await runEvals({ root, client, baseUrl, photos: [photo], tier });
+      const dir = join(root, 'runs', manifest.id);
+      const saved = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8'));
+      expect(saved.outcomes[0]).toMatchObject({
+        slug: photo.slug,
+        status: tier === 'preview' ? 'preview' : 'failed',
+        creditsSpent: 0,
+        checks: { views: { passed: false, repeatedPairs: [[1, 2]], repeatedViews: 2, emptyCells: 0 }, file: null },
+      });
+      expect(sha256(await readFile(join(dir, photo.slug, 'sheet.png')))).toBe(sha256(draft));
+      expect(calls).not.toContain('POST /api/renders/r1/render');
+    });
   }
 
   test('the preview tier needs no price at all', async () => {
