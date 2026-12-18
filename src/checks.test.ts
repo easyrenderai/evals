@@ -57,6 +57,15 @@ describe('checkViews', () => {
     const result = await checkViews(await sheet((i) => distinct(i === 1 ? 0 : i)));
     expect(result.passed).toBe(false);
     expect(result.repeatedViews).toBe(2);
+    expect(result.repeatedPairs).toEqual([[1, 2]]);
+  });
+
+  test('rejects near repeats but excludes the top-down cell from pair comparisons', async () => {
+    const result = await checkViews(await sheet((i) =>
+      i === 7 ? distinct(0).replace('#222', '#333') : distinct(i === 8 ? 0 : i),
+    ));
+    expect(result.minDistance).toBeGreaterThan(0);
+    expect(result).toMatchObject({ passed: false, emptyCells: 0, repeatedViews: 2, repeatedPairs: [[1, 8]] });
   });
 });
 

@@ -67,17 +67,18 @@ async function runPhoto(
     if (preview === 'timeout') return outcome({ renderId, status: 'timeout' });
     if (preview.status === 'failed') return outcome({ renderId, status: 'failed' });
 
-    if (tier === 'preview') {
-      // The free draft sheet: 1K, no credits. Only the views check can run on it.
-      const draft = await client.sheet(renderId);
-      await writeFile(join(dir, photo.slug, 'sheet.png'), draft);
+    // A full run creates a new draft, even when a separate preview job passed.
+    const draft = await client.sheet(renderId);
+    await writeFile(join(dir, photo.slug, 'sheet.png'), draft);
+    const views = await checkViews(draft);
+    if (tier === 'preview' || !views.passed) {
       const { width = 0, height = 0 } = await sharp(draft).metadata();
       return outcome({
         renderId,
-        status: 'preview',
+        status: tier === 'preview' ? 'preview' : 'failed',
         creditsSpent: 0,
         sheetSide: Math.min(width, height),
-        checks: { views: await checkViews(draft), file: null },
+        checks: { views, file: null },
       });
     }
 
@@ -146,8 +147,18 @@ export async function runEvals({
       while (next < photos.length) {
         const index = next++;
         const photo = photos[index] as Photo;
-        outcomes[index] = await runPhoto(client, root, dir, photo, tier, expectedCredits);
-        console.log(`${photo.slug}: ${outcomes[index]?.status}`);
+        const result = await runPhoto(client, root, dir, photo, tier, expectedCredits);
+        outcomes[index] = result;
+        const views = result.checks.views;
+        if (views && !views.passed) {
+          const pairs = views.repeatedPairs?.map(([a, b]) => `${a}-${b}`).join(', ') || 'none';
+          console.error(
+            `${id}/${photo.slug}/sheet.png: views failed, empty cells ${views.emptyCells}, ` +
+              `repeated pairs ${pairs}, minimum distance ${views.minDistance}`,
+          );
+        } else {
+          console.log(`${photo.slug}: ${result.status}`);
+        }
       }
     }),
   );

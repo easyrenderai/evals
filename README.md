@@ -23,7 +23,7 @@ There are two tiers, because only one of them costs credits.
 | Tier | What it does | Cost | Checks |
 | --- | --- | --- | --- |
 | preview | Creates each render, waits for the free draft sheet, stops. | No credits. Provider cost about $0.03 per photo. | `views` |
-| full | Pays for the 3D build and downloads the sheet and GLB. | the build price from the live quote, per photo. | `views`, `file`, then a person judges `shape`, `material`, `finish` |
+| full | Checks each fresh draft before paying for its build, then downloads the full sheet and GLB. | the build price from the live quote, per photo. | `views`, `file`, then a person judges `shape`, `material`, `finish` |
 
 **Schedule.** The Eval run workflow runs both tiers every Monday at 05:23 UTC (preview first; a failed preview skips the build), and by hand from Actions, Run workflow (choose `tier`; `full` needs the word `spend`). Nothing runs on push, and nothing runs when the harness, a skill or a model changes: that would spend credits on every change. After such a change, dispatch the full tier once. At six photos a week the full tier is about $5 a month of provider cost and the preview tier under $1.
 
@@ -41,7 +41,7 @@ bun run compare <run id>                                          # does this ru
 
 Per photo the runner creates a render through the public REST API, hides it from the public gallery, waits for the angle sheet, (full tier) pays for the 3D build, downloads the sheet and the GLB, and runs the automatic checks. A paid build redraws the sheet at 2K with a second model, and falls back to the 1K draft if the redraw fails, so each outcome records the side of the sheet it was checked on:
 
-- `views`: the nine cells of the sheet are all filled and none of the eight turnaround views repeats another (the same test as the product's own guardrail, but strict: the guardrail tolerates three repeats, a score does not). The preview tier checks the 1K draft.
+- `views`: the nine cells of the sheet are all filled and none of the eight turnaround views repeats another (the same test as the product's own guardrail, but strict: the guardrail tolerates three repeats, a score does not). Both tiers check the 1K draft. A failed draft stops that photo before build. The log names the saved sheet and lists repeated pairs by cell number (1–9 in reading order). The full tier checks the full-resolution sheet again after build.
 - `file`: the GLB is a complete binary glTF 2 with at least one mesh.
 
 A render that fails or times out fails every criterion, because that is what a customer got. A preview run builds nothing, so it is never scored or published.

@@ -40,7 +40,7 @@
     {
       "slug": "clay-vase",
       "title": "Clay vase",
-      "prompt": "Aged clay vase",
+      "prompt": "Aged clay vase with uneven patches of worn whitewash over darker clay. Keep the round profile and raised bands unchanged. In each successive 45-degree turnaround view, rotate the existing wear marks with the vase so different patches come into view. Do not add decoration.",
       "materials": ["ceramic"],
       "source_url": "https://easyrender.ai/showcase/clay-vase.jpg",
       "sha256": "05cfb0f52b799d1d32eaf3d67410c9b8144047d0b14df25c0de4be538e633b42",

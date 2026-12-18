@@ -1,3 +1,5 @@
+import type { ViewsResult } from './checks.ts';
+
 // Mirrors apps/web/lib/evals.ts in easyrender.ai: the shape the site reads from results/latest.json.
 
 export const CRITERIA = ['shape', 'views', 'material', 'finish', 'file'] as const;
@@ -40,7 +42,7 @@ export type Photo = {
 
 /** What the automatic checks found for one photo. `null` means the render never got that far. */
 export type CheckResult = {
-  views: { passed: boolean; emptyCells: number; repeatedViews: number; minDistance: number } | null;
+  views: ViewsResult | null;
   file: { passed: boolean; reason: string } | null;
 };
 
